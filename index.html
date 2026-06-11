@@ -1,0 +1,474 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Word Scramble Blitz</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: 'Segoe UI', sans-serif;
+      background: #0f0f1a;
+      color: #e0e0ff;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      min-height: 100vh;
+      overflow: hidden;
+    }
+
+    h1 {
+      font-size: 2.2rem;
+      font-weight: 800;
+      letter-spacing: 2px;
+      color: #a78bfa;
+      margin-bottom: 0.3rem;
+    }
+
+    #subtitle {
+      font-size: 0.9rem;
+      color: #6b7280;
+      margin-bottom: 2rem;
+      letter-spacing: 1px;
+      text-transform: uppercase;
+    }
+
+    #game-box {
+      background: #1a1a2e;
+      border: 2px solid #2d2d50;
+      border-radius: 16px;
+      padding: 2.5rem 3rem;
+      width: 480px;
+      max-width: 95vw;
+      text-align: center;
+      box-shadow: 0 0 40px rgba(167,139,250,0.08);
+    }
+
+    #hud {
+      display: flex;
+      justify-content: space-between;
+      margin-bottom: 1.8rem;
+      font-size: 0.85rem;
+      color: #9ca3af;
+      text-transform: uppercase;
+      letter-spacing: 1px;
+    }
+
+    #hud span strong {
+      color: #e0e0ff;
+      font-size: 1.1rem;
+    }
+
+    #timer-bar-wrap {
+      height: 6px;
+      background: #2d2d50;
+      border-radius: 4px;
+      margin-bottom: 2rem;
+      overflow: hidden;
+    }
+
+    #timer-bar {
+      height: 100%;
+      background: linear-gradient(90deg, #7c3aed, #a78bfa);
+      border-radius: 4px;
+      transition: width 0.1s linear, background 0.3s;
+      width: 100%;
+    }
+
+    #timer-bar.urgent {
+      background: linear-gradient(90deg, #dc2626, #f87171);
+    }
+
+    #scrambled {
+      font-size: 2.8rem;
+      font-weight: 800;
+      letter-spacing: 10px;
+      color: #c4b5fd;
+      margin-bottom: 0.5rem;
+      min-height: 3.5rem;
+      transition: transform 0.1s;
+    }
+
+    #scrambled.shake {
+      animation: shake 0.3s;
+    }
+
+    @keyframes shake {
+      0%,100%{transform:translateX(0)}
+      25%{transform:translateX(-6px)}
+      75%{transform:translateX(6px)}
+    }
+
+    #hint {
+      font-size: 0.8rem;
+      color: #4b5563;
+      margin-bottom: 1.5rem;
+      min-height: 1.1em;
+    }
+
+    #input-row {
+      display: flex;
+      gap: 0.6rem;
+      margin-bottom: 0.8rem;
+    }
+
+    #answer {
+      flex: 1;
+      padding: 0.7rem 1rem;
+      font-size: 1.1rem;
+      background: #0f0f1a;
+      border: 2px solid #3b3b6b;
+      border-radius: 8px;
+      color: #e0e0ff;
+      outline: none;
+      transition: border-color 0.2s;
+      text-transform: uppercase;
+      letter-spacing: 2px;
+    }
+
+    #answer:focus { border-color: #7c3aed; }
+    #answer.correct { border-color: #34d399; }
+    #answer.wrong { border-color: #f87171; }
+
+    button {
+      padding: 0.7rem 1.2rem;
+      border: none;
+      border-radius: 8px;
+      cursor: pointer;
+      font-size: 0.95rem;
+      font-weight: 600;
+      transition: opacity 0.15s, transform 0.1s;
+    }
+
+    button:active { transform: scale(0.96); }
+
+    #submit-btn {
+      background: #7c3aed;
+      color: white;
+    }
+
+    #skip-btn {
+      background: #2d2d50;
+      color: #9ca3af;
+      font-size: 0.8rem;
+      padding: 0.7rem 0.8rem;
+    }
+
+    #feedback {
+      font-size: 0.95rem;
+      min-height: 1.4em;
+      font-weight: 600;
+      margin-top: 0.2rem;
+    }
+
+    .feedback-correct { color: #34d399; }
+    .feedback-wrong   { color: #f87171; }
+    .feedback-skip    { color: #9ca3af; }
+
+    /* Streak badge */
+    #streak-badge {
+      display: inline-block;
+      background: #7c3aed22;
+      border: 1px solid #7c3aed55;
+      border-radius: 20px;
+      padding: 2px 10px;
+      font-size: 0.78rem;
+      color: #a78bfa;
+      margin-top: 0.6rem;
+      min-height: 1.4em;
+    }
+
+    /* Start / Game-over screens */
+    #overlay {
+      position: fixed;
+      inset: 0;
+      background: #0f0f1aee;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 1rem;
+      z-index: 10;
+    }
+
+    #overlay h2 {
+      font-size: 2rem;
+      color: #a78bfa;
+    }
+
+    #overlay p {
+      color: #9ca3af;
+      font-size: 1rem;
+      text-align: center;
+      max-width: 320px;
+      line-height: 1.6;
+    }
+
+    #overlay .big-score {
+      font-size: 3.5rem;
+      font-weight: 800;
+      color: #c4b5fd;
+    }
+
+    #start-btn, #restart-btn {
+      margin-top: 0.5rem;
+      background: #7c3aed;
+      color: white;
+      padding: 0.8rem 2.5rem;
+      font-size: 1rem;
+      border-radius: 10px;
+    }
+
+    .level-tag {
+      font-size: 0.75rem;
+      background: #312e81;
+      color: #a5b4fc;
+      padding: 2px 8px;
+      border-radius: 10px;
+      vertical-align: middle;
+      margin-left: 4px;
+    }
+  </style>
+</head>
+<body>
+
+<h1>BLITZ</h1>
+<p id="subtitle">Word Scramble</p>
+
+<div id="game-box">
+  <div id="hud">
+    <span>Score <strong id="score-val">0</strong></span>
+    <span>Level <strong id="level-val">1</strong></span>
+    <span>Words <strong id="count-val">0</strong></span>
+  </div>
+  <div id="timer-bar-wrap"><div id="timer-bar"></div></div>
+  <div id="scrambled">?????</div>
+  <div id="hint"></div>
+  <div id="input-row">
+    <input id="answer" type="text" placeholder="TYPE ANSWER" autocomplete="off" spellcheck="false" />
+    <button id="submit-btn">GO</button>
+    <button id="skip-btn">SKIP</button>
+  </div>
+  <div id="feedback"></div>
+  <div id="streak-badge"></div>
+</div>
+
+<div id="overlay">
+  <h2>WORD SCRAMBLE</h2>
+  <p>Unscramble the word before time runs out.<br/>Score points faster = more points.<br/>Difficulty increases every 5 words.</p>
+  <button id="start-btn">START GAME</button>
+</div>
+
+<script>
+const WORDS = {
+  easy: [
+    ["CAT","A small pet"],["DOG","Man's best friend"],["SUN","It shines bright"],
+    ["MAP","Navigate with this"],["JAR","A glass container"],["BUS","Public transport"],
+    ["FAN","Keeps you cool"],["NET","Used in tennis"],["BOX","Square container"],
+    ["LOG","A piece of wood"],["HOP","Jump on one foot"],["GEM","A precious stone"],
+    ["TIP","Advice or point"],["RUG","Covers the floor"],["PIG","Oinks loudly"],
+  ],
+  medium: [
+    ["PLANT","Grows in soil"],["STORM","Brings thunder"],["CROWD","Many people"],
+    ["FROST","Winter coating"],["GLOBE","Round world map"],["CRANE","A tall bird or machine"],
+    ["BLAZE","A bright fire"],["CHORD","Musical notes together"],["PLUMB","Perfectly vertical"],
+    ["SCARF","Worn around the neck"],["TRAMP","Wandering traveler"],["CLAMP","Holds things tight"],
+    ["GRAZE","Cattle eat this way"],["FLUTE","A wind instrument"],["CRISP","Crunchy and fresh"],
+  ],
+  hard: [
+    ["JUNGLE","Dense tropical forest"],["BREACH","A gap or violation"],["FLICKR","A quick flash of light"],
+    ["CRUTCH","Walking support"],["THRASH","Beat or defeat soundly"],["SQUINT","Look with half-closed eyes"],
+    ["SPRAWL","Spread out untidily"],["GLITCH","A small malfunction"],["FLINCH","Recoil in fear"],
+    ["SCRIMP","Be very frugal"],["GROVEL","Beg humbly"],["THATCH","Roof of straw"],
+    ["BLOTCH","An irregular stain"],["CLENCH","Squeeze tightly"],["QUIRKY","Oddly charming"],
+  ],
+  expert: [
+    ["SCRATCH","Start from the beginning"],["THRIVING","Doing very well"],["SQUABBLE","A petty argument"],
+    ["CREVICE","A narrow crack"],["MISCHIEF","Playful trouble"],["BLANKET","Covers your bed"],
+    ["TRIUMPH","A great victory"],["FRACTURE","A break or crack"],["GRAPPLE","Struggle to deal with"],
+    ["WHISTLE","Make a shrill sound"],["SPLOTCH","A large irregular mark"],["SCRAWL","Write messily"],
+    ["WRANGLE","A noisy argument"],["FRECKLE","A small skin spot"],["CRUMBLE","Break into pieces"],
+  ],
+};
+
+const LEVEL_THRESHOLDS = [0, 5, 10, 15]; // words needed to reach levels 1-4
+const TIME_PER_WORD = [8000, 7000, 6000, 5000]; // ms per level
+const POINTS_BASE  = [10, 20, 35, 55];
+
+let score, level, wordCount, streak, currentWord, currentHint, timerStart, timerDuration, animFrame;
+let used = { easy:[], medium:[], hard:[], expert:[] };
+
+function getLevel() {
+  for (let i = LEVEL_THRESHOLDS.length - 1; i >= 0; i--) {
+    if (wordCount >= LEVEL_THRESHOLDS[i]) return i;
+  }
+  return 0;
+}
+
+function getTier(lvl) {
+  return ["easy","medium","hard","expert"][lvl];
+}
+
+function scramble(word) {
+  const arr = word.split('');
+  let out;
+  let attempts = 0;
+  do {
+    for (let i = arr.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [arr[i], arr[j]] = [arr[j], arr[i]];
+    }
+    out = arr.join('');
+    attempts++;
+  } while (out === word && attempts < 20);
+  return out;
+}
+
+function nextWord() {
+  level = getLevel();
+  const tier = getTier(level);
+  const pool = WORDS[tier];
+  const available = pool.filter((_,i) => !used[tier].includes(i));
+  if (available.length === 0) { used[tier] = []; }
+  const allIdx = pool.reduce((acc,_,i)=>acc.concat(i),[]).filter(i=>!used[tier].includes(i));
+  const idx = allIdx[Math.floor(Math.random() * allIdx.length)];
+  used[tier].push(idx);
+  const [word, hint] = pool[idx];
+  currentWord = word;
+  currentHint = hint;
+
+  document.getElementById('scrambled').textContent = scramble(word);
+  document.getElementById('hint').textContent = `Hint: ${hint}`;
+  document.getElementById('answer').value = '';
+  document.getElementById('answer').className = '';
+  document.getElementById('feedback').textContent = '';
+  document.getElementById('feedback').className = '';
+  document.getElementById('score-val').textContent = score;
+  document.getElementById('level-val').textContent = level + 1;
+  document.getElementById('count-val').textContent = wordCount;
+
+  timerStart = performance.now();
+  timerDuration = TIME_PER_WORD[level];
+  tickTimer();
+}
+
+function tickTimer() {
+  cancelAnimationFrame(animFrame);
+  animFrame = requestAnimationFrame(function loop(now) {
+    const elapsed = now - timerStart;
+    const pct = Math.max(0, 1 - elapsed / timerDuration);
+    const bar = document.getElementById('timer-bar');
+    bar.style.width = (pct * 100) + '%';
+    bar.classList.toggle('urgent', pct < 0.3);
+    if (pct <= 0) {
+      timeUp();
+      return;
+    }
+    animFrame = requestAnimationFrame(loop);
+  });
+}
+
+function timeUp() {
+  cancelAnimationFrame(animFrame);
+  showFeedback(`Time! It was ${currentWord}`, 'feedback-wrong');
+  streak = 0;
+  updateStreak();
+  const el = document.getElementById('scrambled');
+  el.textContent = currentWord;
+  setTimeout(() => {
+    wordCount++;
+    nextWord();
+  }, 1100);
+}
+
+function submitAnswer() {
+  const val = document.getElementById('answer').value.trim().toUpperCase();
+  if (!val) return;
+  cancelAnimationFrame(animFrame);
+  const elapsed = performance.now() - timerStart;
+
+  if (val === currentWord) {
+    const speedBonus = Math.round((1 - elapsed / timerDuration) * POINTS_BASE[level]);
+    const pts = POINTS_BASE[level] + speedBonus;
+    score += pts;
+    streak++;
+    const streakBonus = streak >= 3 ? ` +${streak}x streak!` : '';
+    showFeedback(`+${pts} pts${streakBonus}`, 'feedback-correct');
+    document.getElementById('answer').className = 'correct';
+    updateStreak();
+    wordCount++;
+    setTimeout(nextWord, 700);
+  } else {
+    document.getElementById('scrambled').classList.remove('shake');
+    void document.getElementById('scrambled').offsetWidth;
+    document.getElementById('scrambled').classList.add('shake');
+    document.getElementById('answer').className = 'wrong';
+    showFeedback('Try again!', 'feedback-wrong');
+    // resume timer
+    timerStart = performance.now() - (performance.now() - timerStart);
+    tickTimer();
+    setTimeout(() => {
+      document.getElementById('answer').className = '';
+      document.getElementById('feedback').textContent = '';
+    }, 600);
+  }
+}
+
+function skipWord() {
+  cancelAnimationFrame(animFrame);
+  showFeedback(`Skipped — it was ${currentWord}`, 'feedback-skip');
+  streak = 0;
+  updateStreak();
+  wordCount++;
+  setTimeout(nextWord, 900);
+}
+
+function showFeedback(msg, cls) {
+  const el = document.getElementById('feedback');
+  el.textContent = msg;
+  el.className = cls;
+}
+
+function updateStreak() {
+  const el = document.getElementById('streak-badge');
+  if (streak >= 2) {
+    el.textContent = `${streak} in a row!`;
+  } else {
+    el.textContent = '';
+  }
+}
+
+function startGame() {
+  score = 0; level = 0; wordCount = 0; streak = 0;
+  used = { easy:[], medium:[], hard:[], expert:[] };
+  document.getElementById('overlay').style.display = 'none';
+  nextWord();
+  document.getElementById('answer').focus();
+}
+
+// Event listeners
+document.getElementById('start-btn').addEventListener('click', startGame);
+document.getElementById('submit-btn').addEventListener('click', submitAnswer);
+document.getElementById('skip-btn').addEventListener('click', skipWord);
+document.getElementById('answer').addEventListener('keydown', e => {
+  if (e.key === 'Enter') submitAnswer();
+});
+
+// Restart after game over — reuse overlay
+function gameOver() {
+  cancelAnimationFrame(animFrame);
+  const overlay = document.getElementById('overlay');
+  overlay.innerHTML = `
+    <h2>GAME OVER</h2>
+    <p class="big-score">${score}</p>
+    <p>You solved <strong>${wordCount}</strong> words and reached <strong>Level ${level+1}</strong>.</p>
+    <button id="restart-btn" style="margin-top:0.5rem;background:#7c3aed;color:white;padding:0.8rem 2.5rem;font-size:1rem;border-radius:10px;">PLAY AGAIN</button>
+  `;
+  overlay.style.display = 'flex';
+  document.getElementById('restart-btn').addEventListener('click', startGame);
+}
+</script>
+</body>
+</html>
